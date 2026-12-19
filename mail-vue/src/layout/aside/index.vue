@@ -26,7 +26,7 @@
           <Icon icon="solar:star-line-duotone" width="20" height="20" />
           <span class="menu-name" style="margin-left: 21px">{{$t('starred')}}</span>
         </el-menu-item>
-        <el-menu-item @click="router.push({name: 'sms'})" index="sms" v-perm="'*'"
+        <el-menu-item @click="router.push({name: 'sms'})" index="sms" v-perm="'sms:query'"
                       :class="route.meta.name === 'sms' ? 'choose-item' : ''">
           <Icon icon="fluent:chat-24-regular" width="22" height="22" />
           <span class="menu-name" style="margin-left: 20px">{{$t('sms.title')}}</span>

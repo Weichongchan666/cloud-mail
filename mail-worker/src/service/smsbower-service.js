@@ -43,7 +43,7 @@ function decodeResponse(action, httpStatus, body, apiKey) {
 
 async function callProvider(action, { apiKey, demo, provider = 'smsbower' }, activationId) {
 	if (demo) {
-		const demoHeroOrder = provider === 'hero' && Number(activationId) >= 10004 && Number(activationId) <= 10013;
+		const demoHeroOrder = provider === 'hero' && (/^9\d{20}$/.test(activationId) || (Number(activationId) >= 10004 && Number(activationId) <= 10013));
 		const body = action === 'getBalance' ? 'ACCESS_BALANCE:10.00'
 			: demoStatuses.get(activationId) || (demoHeroOrder ? 'STATUS_WAIT_CODE' : 'NO_ACTIVATION');
 		return decodeResponse(action, 200, body, '');

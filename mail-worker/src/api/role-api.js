@@ -20,6 +20,9 @@ app.put('/role/set', async (c) => {
 });
 
 app.get('/role/tree', async (c) => {
+	if (c.env.admin && userContext.getUser(c)?.email === c.env.admin) {
+		await permService.ensureDelegatedFeaturePermissions(c);
+	}
 	const tree = await permService.tree(c);
 	return c.json(result.ok(tree));
 });

@@ -6,10 +6,17 @@ import { t } from '../i18n/i18n';
 import { checkBalance, queryStatuses } from '../service/smsbower-service';
 import { heroActivationAction, heroActivationOptions, heroActive, heroCatalog, heroLeaderboard, heroPurchase, heroQuote, heroStatuses, isHeroCountry, isHeroOperator, isHeroPrice, isHeroService, reserveHeroActivationAction, reserveHeroPurchase } from '../service/hero-sms-service';
 import { readSmsSettings, saveSmsSettings, sealSmsKey, settingsSummary, unsealSmsKey } from '../service/sms-connection-settings';
+import {
+	ensureSmsOrderOwnership, findSmsOrderOwner, listOwnedSmsOrders, ownsSmsOrders, recordSmsOrders,
+	setSmsOrderState, smsOrderScope,
+} from '../service/sms-order-ownership';
+
+const isSmsAdmin = (c) => Boolean(c.env.admin && userContext.getUser(c)?.email === c.env.admin);
 
 app.use('/sms/*', async (c, next) => {
 	c.header('Cache-Control', 'no-store');
-	if (!c.env.admin || userContext.getUser(c)?.email !== c.env.admin) {
+	const settingsPath = c.req.path === '/sms/settings' || c.req.path.startsWith('/sms/settings/');
+	if (settingsPath && !isSmsAdmin(c)) {
 		return c.json(result.fail(t('unauthorized'), 403));
 	}
 	await next();
@@ -79,7 +86,7 @@ app.put('/sms/settings', async (c) => {
 
 app.get('/sms/overview', async (c) => {
 	const { demo, revision, provider } = await readSmsSettings(c.env.db);
-	return reply(c, { demo, revision, canOrder: provider === 'hero' });
+	return reply(c, { demo, revision, canOrder: provider === 'hero', canManageAllOrders: isSmsAdmin(c) });
 });
 
 async function connectionFor(c, revision, needsCatalog = false) {
@@ -94,6 +101,13 @@ async function connectionFor(c, revision, needsCatalog = false) {
 		// Only connection settings surface credential errors.
 	}
 	return { state: 'connectionUnavailable' };
+}
+
+async function orderContext(c, options) {
+	const db = c.env.db;
+	const scope = await smsOrderScope(c.env, options);
+	await ensureSmsOrderOwnership(db);
+	return { db, scope, userId: userContext.getUserId(c) };
 }
 
 function orderFacingResult({ httpStatus, providerCode, ...response }) {
@@ -111,6 +125,10 @@ app.post('/sms/status', async (c) => {
 	const connection = await connectionFor(c, body.revision);
 	if (connection.state !== 'ok') return reply(c, { state: connection.state });
 	const uniqueIds = [...new Set(ids)];
+	if (!isSmsAdmin(c)) {
+		const { db, scope, userId } = await orderContext(c, connection.options);
+		if (!await ownsSmsOrders(db, scope, userId, uniqueIds)) return reply(c, { state: 'orderUnavailable' });
+	}
 	const rows = connection.options.provider === 'hero'
 		? await heroStatuses(connection.options, uniqueIds)
 		: await queryStatuses(connection.options, uniqueIds);
@@ -149,7 +167,9 @@ app.post('/sms/active', async (c) => {
 	if (!body) return failed(c, 'Invalid request');
 	const connection = await connectionFor(c, body.revision, true);
 	if (connection.state !== 'ok') return reply(c, { state: connection.state });
-	return reply(c, orderFacingResult(await heroActive(connection.options)));
+	if (isSmsAdmin(c)) return reply(c, orderFacingResult(await heroActive(connection.options)));
+	const { db, scope, userId } = await orderContext(c, connection.options);
+	return reply(c, { state: 'ok', orders: await listOwnedSmsOrders(db, scope, userId) });
 });
 
 app.post('/sms/activation/options', async (c) => {
@@ -159,6 +179,10 @@ app.post('/sms/activation/options', async (c) => {
 	}
 	const connection = await connectionFor(c, body.revision, true);
 	if (connection.state !== 'ok') return reply(c, { state: connection.state });
+	if (!isSmsAdmin(c)) {
+		const { db, scope, userId } = await orderContext(c, connection.options);
+		if (await findSmsOrderOwner(db, scope, body.activationId) !== userId) return reply(c, { state: 'orderUnavailable' });
+	}
 	return reply(c, orderFacingResult(await heroActivationOptions(connection.options, body.activationId, body.action)));
 });
 
@@ -172,10 +196,27 @@ app.post('/sms/activation/action', async (c) => {
 	}
 	const connection = await connectionFor(c, body.revision, true);
 	if (connection.state !== 'ok') return reply(c, { state: connection.state });
+	const { db, scope, userId } = await orderContext(c, connection.options);
+	const owner = await findSmsOrderOwner(db, scope, body.activationId);
+	if (!isSmsAdmin(c) && owner !== userId) return reply(c, { state: 'orderUnavailable' });
 	if (!connection.options.demo && !await reserveHeroActivationAction(c.env.db, body.requestId)) {
 		return reply(c, { state: 'duplicateAction' });
 	}
-	return reply(c, orderFacingResult(await heroActivationAction(connection.options, body.activationId, action, body.duration)));
+	const outcome = await heroActivationAction(connection.options, body.activationId, action, body.duration);
+	if (outcome.state === 'ok' && owner !== undefined) {
+		try {
+			if (outcome.activation && !await recordSmsOrders(db, scope, owner, [outcome.activation])) {
+				return reply(c, { state: 'ownershipUncertain' });
+			}
+			if (action === 'cancel' || action === 'finish') {
+				const state = action === 'cancel' ? 'cancelled' : 'finished';
+				await setSmsOrderState(db, scope, body.activationId, owner, state);
+			}
+		} catch {
+			return reply(c, { state: 'ownershipUncertain' });
+		}
+	}
+	return reply(c, orderFacingResult(outcome));
 });
 
 app.post('/sms/purchase', async (c) => {
@@ -189,9 +230,20 @@ app.post('/sms/purchase', async (c) => {
 	}
 	const connection = await connectionFor(c, body.revision, true);
 	if (connection.state !== 'ok') return reply(c, { state: connection.state });
+	const { db, scope, userId } = await orderContext(c, connection.options);
 	// Atomically reserve the confirmed request before sending a potentially billable call.
 	if (!connection.options.demo && !await reserveHeroPurchase(c.env.db, body.requestId)) {
 		return reply(c, { state: 'duplicatePurchase' });
 	}
-	return reply(c, orderFacingResult(await heroPurchase({ ...body, ...connection.options })));
+	const outcome = await heroPurchase({ ...body, ...connection.options });
+	if (outcome.state === 'ok') {
+		try {
+			if (!await recordSmsOrders(db, scope, userId, outcome.orders)) {
+				return reply(c, { state: 'ownershipUncertain' });
+			}
+		} catch {
+			return reply(c, { state: 'ownershipUncertain' });
+		}
+	}
+	return reply(c, orderFacingResult(outcome));
 });

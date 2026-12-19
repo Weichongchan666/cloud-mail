@@ -7,7 +7,34 @@ import role from '../entity/role';
 import { permConst } from '../const/entity-const';
 import { t } from '../i18n/i18n'
 
+async function ensureFeaturePermission(db, { name, label, key, sort }) {
+	const current = await db.prepare(
+		'SELECT perm_id FROM perm WHERE perm_key = ?'
+	).bind(key).first();
+	if (current) return;
+	await db.batch([
+		db.prepare(
+			"INSERT INTO perm (name, perm_key, pid, type, sort) " +
+			"SELECT ?, NULL, 0, 1, ? WHERE NOT EXISTS (SELECT 1 FROM perm WHERE name = ? AND pid = 0)"
+		).bind(name, sort, name),
+		db.prepare(
+			"INSERT INTO perm (name, perm_key, pid, type, sort) " +
+			"SELECT ?, ?, perm_id, 2, 0 FROM perm WHERE name = ? AND pid = 0 " +
+			"AND NOT EXISTS (SELECT 1 FROM perm WHERE perm_key = ?) ORDER BY perm_id LIMIT 1"
+		).bind(label, key, name, key),
+	]);
+}
+
 const permService = {
+	async ensureDelegatedFeaturePermissions(c) {
+		await ensureFeaturePermission(c.env.db, {
+			name: '短信接码', label: '短信接码查看', key: 'sms:query', sort: 7,
+		});
+		await ensureFeaturePermission(c.env.db, {
+			name: '虚拟卡', label: '虚拟卡查看', key: 'virtual-card:query', sort: 8,
+		});
+	},
+
 	async tree(c) {
 		const pList = await orm(c).select().from(perm).where(eq(perm.pid, 0)).orderBy(asc(perm.sort)).all();
 		const cList = await orm(c).select().from(perm).where(ne(perm.pid, 0)).orderBy(asc(perm.sort)).all();

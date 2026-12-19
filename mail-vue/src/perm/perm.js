@@ -29,10 +29,6 @@ export function hasPerm(permKey) {
 export function permsToRouter(permKeys) {
     const routerList = []
     Object.keys(routers).forEach(perm => {
-        // 短信接码具有独立权限标识，但产品策略限定管理员使用。
-        if (perm === 'sms:query' && !permKeys.includes('*')) {
-            return
-        }
         if (permKeys.includes(perm) || permKeys.includes('*')) {
             routerList.push(...routers[perm])
         }

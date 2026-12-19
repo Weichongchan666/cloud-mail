@@ -1,5 +1,6 @@
 import settingService from '../service/setting-service';
 import userService from '../service/user-service';
+import permService from '../service/perm-service';
 
 const dbInit = {
 	async init(c) {
@@ -24,28 +25,10 @@ const dbInit = {
 		await this.v3_4DB(c);
 		await this.v3_5DB(c);
 		await this.v3_6DB(c);
-		await this.v3_7DB(c);
-		await this.v3_8DB(c);
+		await permService.ensureDelegatedFeaturePermissions(c);
 		await userService.initAdmin(c);
 		await settingService.refresh(c);
 		return c.text('success');
-	},
-
-	async v3_8DB(c) {
-		await c.env.db.batch([
-			c.env.db.prepare(
-				"INSERT INTO perm (name, perm_key, pid, type, sort) " +
-				"SELECT '虚拟卡', NULL, 0, 1, 8 " +
-				"WHERE NOT EXISTS (SELECT 1 FROM perm WHERE name = '虚拟卡' AND pid = 0)"
-			),
-			c.env.db.prepare(
-				"INSERT INTO perm (name, perm_key, pid, type, sort) " +
-				"SELECT '虚拟卡查看', 'virtual-card:query', perm_id, 2, 0 FROM perm " +
-				"WHERE name = '虚拟卡' AND pid = 0 " +
-				"AND NOT EXISTS (SELECT 1 FROM perm WHERE perm_key = 'virtual-card:query') " +
-				"ORDER BY perm_id LIMIT 1"
-			)
-		]);
 	},
 
 	async v3_6DB(c) {
@@ -67,14 +50,6 @@ const dbInit = {
 		} catch (e) {
 			console.warn(`sql skip:${e.message}`);
 		}
-	},
-
-	async v3_7DB(c) {
-		await c.env.db.prepare(`
-			INSERT OR IGNORE INTO perm (perm_id, name, perm_key, pid, type, sort) VALUES
-			(37, '短信接码', NULL, 0, 1, 7),
-			(38, '短信接码查看', 'sms:query', 37, 2, 0)
-		`).run();
 	},
 
 	async v3_5DB(c) {

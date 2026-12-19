@@ -64,7 +64,10 @@ const requirePerms = [
 ];
 
 const premKey = {
-	'sms:query': ['/sms'],
+	'sms:query': [
+		'/sms/overview', '/sms/catalog', '/sms/leaderboard', '/sms/quote', '/sms/purchase',
+		'/sms/active', '/sms/status', '/sms/activation/options', '/sms/activation/action',
+	],
 	'virtual-card:query': ['/virtual-card/options', '/virtual-card/profile', '/virtual-card/issue'],
 	'email:delete': ['/email/delete'],
 	'email:send': ['/email/send'],
@@ -135,11 +138,6 @@ app.use('*', async (c, next) => {
 		throw new BizError(t('authExpired'), 401);
 	}
 
-	// 短信接码只能由管理员使用，即使角色被误授予 sms:query 也不能访问。
-	if (path.startsWith('/sms') && authInfo.user.email !== c.env.admin) {
-		throw new BizError(t('unauthorized'), 403);
-	}
-
 	const permIndex = requirePerms.findIndex(item => {
 		return path.startsWith(item);
 	});
@@ -151,7 +149,7 @@ app.use('*', async (c, next) => {
 		const userPaths = permKeyToPaths(permKeys);
 
 		const userPermIndex = userPaths.findIndex(item => {
-			if (item.startsWith('/virtual-card/')) return path === item;
+			if (item.startsWith('/virtual-card/') || item.startsWith('/sms/')) return path === item;
 			return path.startsWith(item);
 		});
 

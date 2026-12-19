@@ -200,6 +200,7 @@ function normalizeOrders(data) {
 	if (!Array.isArray(data)) return [];
 	const orders = [];
 	for (const item of data) {
+		if (typeof item?.id === 'number' && !Number.isSafeInteger(item.id)) continue;
 		const id = String(item?.id ?? '');
 		const phone = String(item?.phone ?? '');
 		if (!/^\d{1,24}$/.test(id) || !/^\+?\d{5,20}$/.test(phone)) continue;
@@ -302,7 +303,7 @@ export async function heroPurchase({ apiKey, demo, service, country, amount, max
 			(fixedPrice ? price === Number(maxPrice) : price <= Number(maxPrice)));
 		if (!tier) return { state: 'noStock' };
 		const orders = Array.from({ length: amount }, (_, index) => ({
-			id: String(10004 + index), phone: `+120255501${String(4 + index).padStart(2, '0')}`,
+			id: '9' + BigInt('0x' + crypto.randomUUID().replaceAll('-', '').slice(0, 16)).toString().padStart(20, '0'), phone: `+120255501${String(4 + index).padStart(2, '0')}`,
 			service, country, price: tier.price, operator: operator || '',
 		}));
 		return { state: 'ok', orders, amount };

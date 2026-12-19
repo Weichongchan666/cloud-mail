@@ -37,7 +37,7 @@
                 <el-tag v-if="overview?.demo" type="info" size="small">{{ $t('sms.demo') }}</el-tag>
                 <el-button v-if="overview?.canOrder" size="small" :loading="syncingOrders"
                            :disabled="isBusy && !syncingOrders" @click="loadActive">
-                  {{ $t('sms.market.active') }}
+                  {{ $t(overview?.canManageAllOrders ? 'sms.market.active' : 'sms.market.ownOrders') }}
                 </el-button>
               </div>
             </div>
@@ -58,7 +58,7 @@
           <el-alert v-if="batchError" show-icon :closable="false" type="error" :title="batchError" />
           <div v-if="orderBatch" class="order-batch">
             <div class="card-heading">
-              <span>{{ $t(orderBatch.source === 'purchase' ? 'sms.market.purchased' : 'sms.market.activeList') }}</span>
+              <span>{{ $t(orderBatchTitle) }}</span>
               <el-button v-if="orderBatch.rows.length" size="small" :disabled="isBusy" @click="trackOrders(orderBatch.rows)">
                 {{ $t('sms.market.trackBatch') }}
               </el-button>
@@ -184,6 +184,10 @@ const actionError = ref('');
 const actionDialog = ref({ action: 'prolong', row: null });
 const countdownNow = ref(Date.now());
 const workflowSteps = ['select', 'configure', 'purchase', 'activate', 'receive'];
+const orderBatchTitle = computed(() => {
+  if (orderBatch.value?.source === 'purchase') return 'sms.market.purchased';
+  return overview.value?.canManageAllOrders ? 'sms.market.activeList' : 'sms.market.ownOrders';
+});
 const receivedCount = computed(() => rows.value.filter(({ state }) => state === 'received').length);
 const pendingRows = computed(() => rows.value.filter(({ state }) => state === 'waiting' || state === 'waitingRetry'));
 const countdownStorageKey = 'cloud-mail.sms.received-at.v1';
@@ -303,8 +307,9 @@ async function submitOrderAction(row, action, duration) {
       revision: overview.value.revision, activationId: row.id, action, duration, requestId: crypto.randomUUID(),
     });
     if (response.state !== 'ok') {
-      const uncertain = ['timeout', 'networkError', 'unknown', 'duplicateAction'].includes(response.state);
-      actionError.value = t(uncertain ? 'sms.actions.uncertain' : `sms.states.${response.state}`);
+      const uncertain = ['timeout', 'networkError', 'unknown', 'duplicateAction', 'ownershipUncertain'].includes(response.state);
+      const message = uncertain && response.state !== 'ownershipUncertain' ? 'sms.actions.uncertain' : `sms.states.${response.state}`;
+      actionError.value = t(message);
       ElMessage(uncertain ? { type: 'warning', message: actionError.value, duration: 9000 } : { type: 'error', message: actionError.value });
       if (uncertain) actionDialogVisible.value = false;
       return;
@@ -363,7 +368,7 @@ async function loadOverview() {
       autoRefresh.value = false;
       orderBatch.value = null;
       batchError.value = '';
-      orderText.value = response.demo ? '10001,+12025550101\n10002,+12025550102\n10003,+12025550103' : '';
+      orderText.value = response.demo && response.canManageAllOrders ? '10001,+12025550101\n10002,+12025550102\n10003,+12025550103' : '';
     }
     overview.value = response;
   } catch {
@@ -426,8 +431,10 @@ async function loadActive() {
       return;
     }
     orderBatch.value = { source: 'active', rows: response.orders };
-    const activeById = new Map(response.orders.map((row) => [row.id, row]));
-    rows.value = rows.value.map((row) => activeById.has(row.id) ? { ...row, ...activeById.get(row.id) } : row);
+    if (overview.value.canManageAllOrders) {
+      const activeById = new Map(response.orders.map((row) => [row.id, row]));
+      rows.value = rows.value.map((row) => activeById.has(row.id) ? { ...row, ...activeById.get(row.id) } : row);
+    }
   } catch {
     if (!unmounted) batchError.value = t('sms.requestFailed');
   } finally {
