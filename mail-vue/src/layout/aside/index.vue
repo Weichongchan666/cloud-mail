@@ -26,6 +26,11 @@
           <Icon icon="solar:star-line-duotone" width="20" height="20" />
           <span class="menu-name" style="margin-left: 21px">{{$t('starred')}}</span>
         </el-menu-item>
+        <el-menu-item @click="router.push({name: 'sms'})" index="sms" v-perm="'*'"
+                      :class="route.meta.name === 'sms' ? 'choose-item' : ''">
+          <Icon icon="fluent:chat-24-regular" width="22" height="22" />
+          <span class="menu-name" style="margin-left: 20px">{{$t('sms.title')}}</span>
+        </el-menu-item>
         <el-menu-item v-perm="'virtual-card:query'" @click="router.push({name: 'virtual-card'})" index="virtual-card"
                       :class="route.meta.name === 'virtual-card' ? 'choose-item' : ''">
           <Icon icon="fluent:payment-24-regular" width="22" height="22" />
@@ -53,11 +58,6 @@
                       :class="route.meta.name === 'all-email' ? 'choose-item' : ''">
           <Icon icon="fluent:mail-list-28-regular" width="22" height="22" />
           <span class="menu-name" style="margin-left: 20px">{{$t('allMail')}}</span>
-        </el-menu-item>
-        <el-menu-item @click="router.push({name: 'sms'})" index="sms" v-perm="'*'"
-                      :class="route.meta.name === 'sms' ? 'choose-item' : ''">
-          <Icon icon="fluent:chat-24-regular" width="22" height="22" />
-          <span class="menu-name" style="margin-left: 20px">{{$t('sms.title')}}</span>
         </el-menu-item>
         <el-menu-item @click="router.push({name: 'role'})" index="setting" v-perm="'role:query'"
                       :class="route.meta.name === 'role' ? 'choose-item' : ''">

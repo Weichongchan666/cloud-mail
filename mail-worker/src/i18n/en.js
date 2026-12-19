@@ -107,6 +107,8 @@ const en = {
 		"系统设置": "System Settings",
 		"短信接码": "SMS inbox",
 		"短信接码查看": "View SMS inbox",
+		"虚拟卡": "Virtual card",
+		"虚拟卡查看": "View virtual card",
 		"设置查看": "View Settings",
 		"设置修改": "Change Settings",
 		"发件重置": "Reset Send Count"
