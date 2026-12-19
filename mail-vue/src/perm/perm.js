@@ -29,6 +29,10 @@ export function hasPerm(permKey) {
 export function permsToRouter(permKeys) {
     const routerList = []
     Object.keys(routers).forEach(perm => {
+        // 短信接码具有独立权限标识，但产品策略限定管理员使用。
+        if (perm === 'sms:query' && !permKeys.includes('*')) {
+            return
+        }
         if (permKeys.includes(perm) || permKeys.includes('*')) {
             routerList.push(...routers[perm])
         }
@@ -37,6 +41,16 @@ export function permsToRouter(permKeys) {
 }
 
 const routers = {
+    'sms:query': [{
+        path: '/sms',
+        name: 'sms',
+        component: () => import('@/views/sms/index.vue'),
+        meta: {
+            title: 'sms.title',
+            name: 'sms',
+            menu: true
+        }
+    }],
     'email:send': [
         {
             path: '/sent',
@@ -80,7 +94,8 @@ const routers = {
         }
     }],
     'setting:query': [{
-        path: '/system-setting',
+        path: '/system-settings',
+        alias: '/system-setting',
         name: 'sys-setting',
         component: () => import('@/views/sys-setting/index.vue'),
         meta: {
@@ -110,7 +125,8 @@ const routers = {
         }
     }],
     'analysis:query': [{
-        path: '/analysis',
+        path: '/dashboard',
+        alias: '/analysis',
         name: 'analysis',
         component: () => import('@/views/analysis/index.vue'),
         meta: {

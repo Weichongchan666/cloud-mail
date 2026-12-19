@@ -114,6 +114,9 @@ button, input, select, textarea {
     --el-color-primary-light-9: #e6f7ff;
 
     --extra-light-fill: #FAFCFF;
+    --settings-page-background: var(--extra-light-fill);
+    --search-hit-background: #ffe58f;
+    --email-right-click-background: #FDF6EC;
     --light-ill: #F5F7FA;
     --light-border: #E4E7ED;
     --header-actions-border: inset 0 -1px 0 0 var(--el-border-color-lighter);
@@ -144,6 +147,8 @@ button, input, select, textarea {
 
 .dark {
     --extra-light-fill: #191919;
+    --search-hit-background: #8a6a12;
+    --email-right-click-background: var(--email-hover-background);
     --light-ill: #262727;
     --light-border: #414243;
     --aside-backgound: #141414;

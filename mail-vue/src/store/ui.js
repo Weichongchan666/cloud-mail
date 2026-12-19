@@ -18,6 +18,13 @@ export const useUiStore = defineStore('ui', {
         }
     }),
     actions: {
+        setDark(dark) {
+            document.documentElement.classList.toggle('dark', dark);
+            const touchLayout = !window.matchMedia('(pointer: fine) and (hover: hover)').matches;
+            const themeColor = dark ? (touchLayout ? '#141414' : '#000000') : (touchLayout ? '#FFFFFF' : '#F1F1F1');
+            document.getElementById('theme-color-meta')?.setAttribute('content', themeColor);
+            this.dark = dark;
+        },
         showNotice() {
             this.changeNotice ++
         },

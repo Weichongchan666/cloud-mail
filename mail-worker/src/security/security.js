@@ -22,6 +22,7 @@ const exclude = [
 ];
 
 const requirePerms = [
+	'/sms',
 	'/email/send',
 	'/email/delete',
 	'/account/list',
@@ -43,6 +44,7 @@ const requirePerms = [
 	'/setting/deleteBackground',
 	'/setting/set',
 	'/setting/query',
+	'/setting/setBlacklist',
 	'/user/delete',
 	'/user/setPwd',
 	'/user/setStatus',
@@ -61,6 +63,7 @@ const requirePerms = [
 ];
 
 const premKey = {
+	'sms:query': ['/sms'],
 	'email:delete': ['/email/delete'],
 	'email:send': ['/email/send'],
 	'account:add': ['/account/add'],
@@ -115,7 +118,7 @@ app.use('*', async (c, next) => {
 
 	const result = await jwtUtils.verifyToken(c, jwt);
 
-	if (!result) {
+	if (!result || result.gen !== constant.AUTH_GEN) {
 		throw new BizError(t('authExpired'), 401);
 	}
 
@@ -128,6 +131,11 @@ app.use('*', async (c, next) => {
 
 	if (!authInfo.tokens.includes(token)) {
 		throw new BizError(t('authExpired'), 401);
+	}
+
+	// 短信接码只能由管理员使用，即使角色被误授予 sms:query 也不能访问。
+	if (path.startsWith('/sms') && authInfo.user.email !== c.env.admin) {
+		throw new BizError(t('unauthorized'), 403);
 	}
 
 	const permIndex = requirePerms.findIndex(item => {

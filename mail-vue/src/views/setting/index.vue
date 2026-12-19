@@ -42,6 +42,10 @@
         <el-option label="English" value="en" @pointerdown.prevent.stop="changeLang('en')"/>
       </el-select>
     </div>
+    <div class="language">
+      <div class="title">{{$t('themeStyle')}}</div>
+      <ThemeSelector class="language-select"/>
+    </div>
     <div class="del-email" v-perm="'my:delete'">
       <div class="title">{{$t('deleteUser')}}</div>
       <div style="color: var(--regular-text-color);">
@@ -53,8 +57,8 @@
     </div>
     <el-dialog v-model="pwdShow" :title="$t('changePassword')" width="340">
       <div class="update-pwd">
-        <el-input type="password" :placeholder="$t('newPassword')" v-model="form.password" autocomplete="off"/>
-        <el-input type="password" :placeholder="$t('confirmPassword')" v-model="form.newPwd" autocomplete="off"/>
+        <el-input type="password" :placeholder="$t('newPassword')" v-model="form.password" autocomplete="off" @keyup.enter="submitPwd"/>
+        <el-input type="password" :placeholder="$t('confirmPassword')" v-model="form.newPwd" autocomplete="off" @keyup.enter="submitPwd"/>
         <el-button type="primary" :loading="setPwdLoading" @click="submitPwd">{{$t('save')}}</el-button>
       </div>
     </el-dialog>
@@ -69,6 +73,7 @@ import {accountSetName} from "@/request/account.js";
 import {useAccountStore} from "@/store/account.js";
 import {useI18n} from "vue-i18n";
 import {useSettingStore} from "@/store/setting.js";
+import ThemeSelector from "@/components/theme-selector/index.vue";
 
 const { t } = useI18n()
 const accountStore = useAccountStore()
@@ -160,6 +165,8 @@ const deleteConfirm = () => {
 
 function submitPwd() {
 
+  if (setPwdLoading.value) return
+
   if (!form.password) {
     ElMessage({
       message: t('emptyPwdMsg'),
@@ -207,6 +214,7 @@ function submitPwd() {
 </script>
 <style scoped lang="scss">
 .box {
+  overflow: auto;
   padding: 40px 40px;
 
   @media (max-width: 767px) {
