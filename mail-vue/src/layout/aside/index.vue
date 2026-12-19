@@ -26,6 +26,11 @@
           <Icon icon="solar:star-line-duotone" width="20" height="20" />
           <span class="menu-name" style="margin-left: 21px">{{$t('starred')}}</span>
         </el-menu-item>
+        <el-menu-item v-perm="'virtual-card:query'" @click="router.push({name: 'virtual-card'})" index="virtual-card"
+                      :class="route.meta.name === 'virtual-card' ? 'choose-item' : ''">
+          <Icon icon="fluent:payment-24-regular" width="22" height="22" />
+          <span class="menu-name" style="margin-left: 20px">{{$t('virtualCard.title')}}</span>
+        </el-menu-item>
         <el-menu-item @click="router.push({name: 'setting'})" index="setting"
                       :class="route.meta.name === 'setting' ? 'choose-item' : ''">
           <Icon icon="fluent:settings-48-regular" width="20" height="20" />

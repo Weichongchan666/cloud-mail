@@ -41,6 +41,16 @@ export function permsToRouter(permKeys) {
 }
 
 const routers = {
+    'virtual-card:query': [{
+        path: '/virtual-card',
+        name: 'virtual-card',
+        component: () => import('@/views/virtual-card/index.vue'),
+        meta: {
+            title: 'virtualCard.title',
+            name: 'virtual-card',
+            menu: true
+        }
+    }],
     'sms:query': [{
         path: '/sms',
         name: 'sms',

@@ -1,0 +1,113 @@
+// Keep the published street, locality and postal code together in each fixture.
+function address(area, locality, line1, postalCode, source, { region = '', previousArea } = {}) {
+	return { area, locality, line1, postalCode, source, region, previousArea };
+}
+
+export const canadaAddressSamples = [
+	address('AB', 'Calgary', '800 3 Street SE', 'T2G 2E7',
+		'https://www.calgarylibrary.ca/your-library/locations/cent/', { region: 'AB' }),
+	address('BC', 'Vancouver', '350 West Georgia Street', 'V6B 6B1',
+		'https://www.vpl.ca/branches/central', { region: 'BC' }),
+	address('MB', 'Winnipeg', '251 Donald Street', 'R3C 3P5',
+		'https://wpl.winnipeg.ca/library/contactus/admin.asp', { region: 'MB' }),
+	address('NB', 'Fredericton', '12 Carleton Street', 'E3B 5P4',
+		'https://www1.gnb.ca/0003/pages/en/biblio-e.asp?Code=YF', { region: 'NB' }),
+	address('NL', "St. John's", '234 Elizabeth Avenue', 'A1B 3Y1',
+		'https://www.library.mun.ca/qeii/contactus/', { region: 'NL' }),
+	address('NS', 'Halifax', '5440 Spring Garden Road', 'B3J 1E9',
+		'https://www.halifaxpubliclibraries.ca/locations/halifax-central-public-library/', { region: 'NS' }),
+	address('NT', 'Yellowknife', '4807 52 Street, PO Box 580', 'X1A 2N4',
+		'https://www.yellowknife.ca/contact', { region: 'NT' }),
+	address('NU', 'Iqaluit', '212 Sinaa Street', 'X0A 2H0',
+		'https://www.travelnunavut.ca/members/nunatta-sunakkutaangit-museum', { region: 'NU' }),
+	address('ON', 'Toronto', '789 Yonge Street', 'M4W 2G8',
+		'https://tpl.ca/locations/TRL/', { region: 'ON' }),
+	address('PE', 'Charlottetown', '100-97 Queen Street', 'C1A 4A9',
+		'https://www.princeedwardisland.ca/en/point-interest/charlottetown-library-learning-centre', { region: 'PE' }),
+	address('QC', 'Montréal', '475 boulevard De Maisonneuve Est', 'H2L 5C4',
+		'https://square.banq.qc.ca/a-propos/', { region: 'QC' }),
+	address('SK', 'Regina', '2311 12th Avenue', 'S4P 0N3',
+		'https://reginalibrary.ca/contact', { region: 'SK' }),
+	address('YT', 'Whitehorse', '2121 Second Avenue', 'Y1A 1C2',
+		'https://www.whitehorse.ca/contact-us/', { region: 'YT' }),
+];
+
+// UK ITL1 regions.
+export const ukAddressSamples = [
+	address('northEast', 'Newcastle upon Tyne', '33 New Bridge Street West', 'NE1 8AX',
+		'https://new.newcastle.gov.uk/libraries/find-library/city-library'),
+	address('northWest', 'Manchester', '150 Deansgate', 'M3 3EH',
+		'https://library.manchester.ac.uk/rylands/connect/'),
+	address('yorkshireHumber', 'Leeds', '181 Woodhouse Lane', 'LS2 3AR',
+		'https://www.leeds.ac.uk/campus-directory/doc/university-buildings-a-to-z/page/2'),
+	address('eastMidlands', 'Nottingham', '1 Carrington Street', 'NG1 7FH',
+		'https://www.nottinghamcity.gov.uk/information-for-residents/health-and-social-care/adult-social-care/age-friendly-nottingham/'),
+	address('westMidlands', 'Birmingham', 'Library of Birmingham, Centenary Square', 'B1 2ND',
+		'https://calmview.birmingham.gov.uk/calmview/contact.aspx'),
+	address('eastOfEngland', 'Cambridge', '7 Lion Yard', 'CB2 3QD',
+		'https://www.cambridgeshire.gov.uk/residents/libraries-leisure-culture/local-studies/cambridgeshire-collection'),
+	address('london', 'London', '96 Euston Road', 'NW1 2DB',
+		'https://www.bl.uk/about/contact'),
+	address('southEast', 'Oxford', '228 The Westgate', 'OX1 1PE',
+		'https://www.oxfordshire.gov.uk/oxfordshire-libraries/find-library/oxford-westgate-library'),
+	address('southWest', 'Bristol', 'Central Library, Deanery Road', 'BS1 5TL',
+		'https://www.bristol.gov.uk/residents/libraries-and-archives/find-a-library/library-finder/library?id=5'),
+	address('wales', 'Cardiff', '70 Park Place', 'CF10 3AT',
+		'https://www.cardiff.ac.uk/visit/map'),
+	address('scotland', 'Edinburgh', '7-9 George IV Bridge', 'EH1 1EG',
+		'https://www.edinburgh.gov.uk/directory-record/1613345/central-library', { previousArea: 'edinburgh' }),
+	address('northernIreland', 'Belfast', '49 Falls Road', 'BT12 4PD',
+		'https://www.librariesni.org.uk/libraries/greater-belfast/falls-road-library/'),
+];
+
+const germanNationalLibrarySource = 'https://www.dnb.de/SharedDocs/Downloads/DE/Ueber-uns/organigrammDnb.pdf';
+
+export const germanyAddressSamples = [
+	address('badenWuerttemberg', 'Stuttgart', 'Konrad-Adenauer-Straße 10', '70173',
+		'https://www.wlb-stuttgart.de/impressum'),
+	address('bavaria', 'München', 'Ludwigstraße 16', '80539',
+		'https://www.bsb-muenchen.de/impressum/'),
+	address('berlin', 'Berlin', 'Unter den Linden 8', '10117',
+		'https://staatsbibliothek-berlin.de/de/impressum'),
+	address('brandenburg', 'Potsdam', 'Am Kanal 47', '14467',
+		'https://bibliothek.potsdam.de/de/oeffnungszeiten'),
+	address('bremen', 'Bremen', 'Am Wall 201', '28195',
+		'https://stabi-hb.de/bibliotheken/zentralbibliothek/'),
+	address('hamburg', 'Hamburg', 'Hühnerposten 1', '20097',
+		'https://www2.buecherhallen.de/buecherhallen/standorte/zentralbibliothek'),
+	address('hesse', 'Frankfurt am Main', 'Adickesallee 1', '60322', germanNationalLibrarySource),
+	address('mecklenburgWesternPomerania', 'Rostock', 'Kröpeliner Straße 82', '18055',
+		'https://rathaus.rostock.de/de/bildung_wissenschaft/stadtbibliothek/249721'),
+	address('lowerSaxony', 'Hannover', 'Hildesheimer Straße 12', '30169',
+		'https://www.hannover.de/Media/02-GIS-Objekte/Organisationsdatenbank/Landeshauptstadt-Hannover/Bildung/Stadtbibliothek-Hannover-GIS/Stadtbibliothek'),
+	address('northRhineWestphalia', 'Düsseldorf', 'Konrad-Adenauer-Platz 1', '40210',
+		'https://www.duesseldorf.de/stadtbuechereien/adressen-und-oeffnungszeiten/'),
+	address('rhinelandPalatinate', 'Mainz', 'Rheinallee 3 B', '55116',
+		'https://www.mainz.de/verzeichnisse/adressverzeichnis/Stadtbibliothek_Mainz'),
+	address('saarland', 'Saarbrücken', 'Gustav-Regler-Platz 1', '66111',
+		'https://stadtbibliothek.saarbruecken.de/standorte'),
+	address('saxony', 'Leipzig', 'Deutscher Platz 1', '04103', germanNationalLibrarySource),
+	address('saxonyAnhalt', 'Magdeburg', 'Breiter Weg 109', '39104',
+		'https://lvwa.sachsen-anhalt.de/das-lvwa/kultur-denkmalschutz/landesfachstelle-fuer-oeffentliche-bibliotheken/bibliotheken-in-sachsen-anhalt/landeshauptstadt-magdeburg'),
+	address('schleswigHolstein', 'Kiel', 'Andreas-Gayk-Straße 31', '24103',
+		'https://kiel.de/de/kultur_freizeit/stadtbuecherei/standorte_und_oeffnungszeiten/zentralbuecherei.php'),
+	address('thuringia', 'Erfurt', 'Domplatz 1', '99084',
+		'https://www.erfurt.de/mam/ef/leben/bildung_und_wissenschaft/sturb/veroeffentlichungen/bibliothek_satzung_flyer_deutsch.pdf#page=1'),
+];
+
+// Singapore URA planning regions.
+export const singaporeAddressSamples = [
+	address('central', 'Singapore', '100 Victoria Street', '188064',
+		'https://exhibitions.nlb.gov.sg/contact-us/', { previousArea: 'bugis' }),
+	address('central', 'Singapore', '5 Bishan Place', '579841',
+		'https://www.nlb.gov.sg/main/-/media/NLBMedia/Documents/About-Us/Press-Room-Publication/Annual-Reports/AR-2010-11.pdf#page=108', { previousArea: 'bishan' }),
+	address('east', 'Singapore', '1 Tampines Walk', '528523',
+		'https://www.pa.gov.sg/our-network/our-tampines-hub/contact-us/'),
+	address('north', 'Singapore', '900 South Woodlands Drive', '730900',
+		'https://www.cpf.gov.sg/member/contact-us/visit-us'),
+	address('northEast', 'Singapore', '1 Sengkang Square', '545078',
+		'https://www.nlb.gov.sg/main/-/media/NLBMedia/Documents/About-Us/Press-Room-Publication/Annual-Reports/AR-2010-11.pdf#page=109'),
+	address('west', 'Singapore', '60 Jurong West Central 3', '648346',
+		'https://www.onepa.gov.sg/cc/the-frontier-cc'),
+];
+

@@ -23,6 +23,7 @@ const exclude = [
 
 const requirePerms = [
 	'/sms',
+	'/virtual-card',
 	'/email/send',
 	'/email/delete',
 	'/account/list',
@@ -64,6 +65,7 @@ const requirePerms = [
 
 const premKey = {
 	'sms:query': ['/sms'],
+	'virtual-card:query': ['/virtual-card/options', '/virtual-card/profile', '/virtual-card/issue'],
 	'email:delete': ['/email/delete'],
 	'email:send': ['/email/send'],
 	'account:add': ['/account/add'],
@@ -149,6 +151,7 @@ app.use('*', async (c, next) => {
 		const userPaths = permKeyToPaths(permKeys);
 
 		const userPermIndex = userPaths.findIndex(item => {
+			if (item.startsWith('/virtual-card/')) return path === item;
 			return path.startsWith(item);
 		});
 
