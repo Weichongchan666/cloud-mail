@@ -58,8 +58,16 @@
               </p>
               <dl v-if="profile" class="profile-data">
                 <div>
-                  <dt>{{ t('virtualCard.username') }}</dt>
-                  <dd>{{ profile.username }}</dd>
+                  <dt>{{ t('virtualCard.fullName') }}</dt>
+                  <dd>{{ profile.fullName || profile.username }}</dd>
+                </div>
+                <div v-if="profile.gender">
+                  <dt>{{ t('virtualCard.gender') }}</dt>
+                  <dd>{{ t('virtualCard.genders.' + profile.gender) }}</dd>
+                </div>
+                <div v-if="profile.phone">
+                  <dt>{{ t('virtualCard.phone') }}</dt>
+                  <dd>{{ profile.phone }}</dd>
                 </div>
                 <div>
                   <dt>{{ t('virtualCard.address') }}</dt>

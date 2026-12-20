@@ -30,14 +30,14 @@
             <strong>{{ t('sms.market.serviceRank') }}</strong>
             <span>{{ t('sms.market.serviceRankHint') }}</span>
           </div>
-          <button v-for="(item, index) in serviceRanking.slice(0, 8)" :key="`service-${item.service}`" type="button"
+          <button v-for="(item, index) in visibleServiceRanking" :key="`service-${item.service}`" type="button"
                   class="ranking-row" :disabled="locked" @click="openRanked(item)">
             <span class="ranking-number">{{ index + 1 }}</span>
             <Icon v-if="serviceIcon(findService(item.service))" class="ranking-service-icon"
                   :icon="serviceIcon(findService(item.service))" width="21" height="21" />
             <span v-else class="ranking-service-icon service-mark">{{ serviceInitial(findService(item.service)) }}</span>
             <span class="ranking-name">
-              <strong>{{ findService(item.service)?.name || item.service.toUpperCase() }}</strong>
+              <strong>{{ findService(item.service).name }}</strong>
               <small>{{ countryFlag(findCountry(item.country)) }} {{ countryName(findCountry(item.country)) }}</small>
             </span>
             <span class="ranking-value">
@@ -46,8 +46,8 @@
             </span>
             <span class="ranking-arrow">↗</span>
           </button>
-          <p v-if="!rankingLoading && !serviceRanking.length && !rankingError" class="ranking-empty">{{ t('sms.market.noRanking') }}</p>
-          <el-skeleton v-if="rankingLoading && !serviceRanking.length" :rows="3" animated />
+          <p v-if="!rankingLoading && !catalogLoading && !visibleServiceRanking.length && !rankingError" class="ranking-empty">{{ t('sms.market.noRanking') }}</p>
+          <el-skeleton v-if="(rankingLoading || catalogLoading) && !visibleServiceRanking.length" :rows="3" animated />
         </section>
 
         <section class="ranking-panel">
@@ -55,14 +55,14 @@
             <strong>{{ t('sms.market.lowPriceRank') }}</strong>
             <span>{{ t('sms.market.lowPriceRankHint') }}</span>
           </div>
-          <button v-for="(item, index) in lowPriceRanking.slice(0, 8)" :key="`price-${item.service}-${item.country}`" type="button"
+          <button v-for="(item, index) in visibleLowPriceRanking" :key="`price-${item.service}-${item.country}`" type="button"
                   class="ranking-row" :disabled="locked" @click="openRanked(item)">
             <span class="ranking-number">{{ index + 1 }}</span>
             <Icon v-if="serviceIcon(findService(item.service))" class="ranking-service-icon"
                   :icon="serviceIcon(findService(item.service))" width="21" height="21" />
             <span v-else class="ranking-service-icon service-mark">{{ serviceInitial(findService(item.service)) }}</span>
             <span class="ranking-name">
-              <strong>{{ findService(item.service)?.name || item.service.toUpperCase() }}</strong>
+              <strong>{{ findService(item.service).name }}</strong>
               <small>{{ countryFlag(findCountry(item.country)) }} {{ countryName(findCountry(item.country)) }}</small>
             </span>
             <span class="ranking-value">
@@ -71,8 +71,8 @@
             </span>
             <span class="ranking-arrow">↗</span>
           </button>
-          <p v-if="!rankingLoading && !lowPriceRanking.length && !rankingError" class="ranking-empty">{{ t('sms.market.noRanking') }}</p>
-          <el-skeleton v-if="rankingLoading && !lowPriceRanking.length" :rows="3" animated />
+          <p v-if="!rankingLoading && !catalogLoading && !visibleLowPriceRanking.length && !rankingError" class="ranking-empty">{{ t('sms.market.noRanking') }}</p>
+          <el-skeleton v-if="(rankingLoading || catalogLoading) && !visibleLowPriceRanking.length" :rows="3" animated />
         </section>
       </div>
       </section>
@@ -91,12 +91,11 @@
             <Icon v-if="selectedService && serviceIcon(selectedService)" class="select-prefix service-prefix" :icon="serviceIcon(selectedService)" />
             <span v-else-if="selectedService" class="select-prefix service-prefix service-mark">{{ serviceInitial(selectedService) }}</span>
           </template>
-          <el-option v-for="item in services" :key="item.id" :label="serviceLabel(item)" :value="item.id">
+          <el-option v-for="item in services" :key="item.id" :label="item.name" :value="item.id">
             <span class="select-option">
               <Icon v-if="serviceIcon(item)" class="service-icon" :icon="serviceIcon(item)" width="21" height="21" />
               <span v-else class="service-icon service-mark">{{ serviceInitial(item) }}</span>
               <span class="option-name">{{ item.name }}</span>
-              <span class="option-code">{{ item.id.toUpperCase() }}</span>
             </span>
           </el-option>
         </el-select>
@@ -195,6 +194,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import { Icon } from '@iconify/vue';
+import { serviceIcon } from './service-icons.js';
 import { useI18n } from 'vue-i18n';
 import { smsCatalog, smsLeaderboard, smsPurchase, smsQuote } from '@/request/sms.js';
 
@@ -228,9 +228,11 @@ let rankingRequest = 0;
 let unmounted = false;
 
 const locked = computed(() => props.disabled || Boolean(operation.value));
-const hasSelection = computed(() => Boolean(service.value) && Number.isInteger(country.value));
 const selectedService = computed(() => services.value.find(({ id }) => id === service.value));
 const selectedCountry = computed(() => countries.value.find(({ id }) => id === country.value));
+const hasSelection = computed(() => catalogReady.value && Boolean(selectedService.value && selectedCountry.value));
+const visibleServiceRanking = computed(() => visibleRankings(serviceRanking.value));
+const visibleLowPriceRanking = computed(() => visibleRankings(lowPriceRanking.value));
 const selectedQuote = computed(() => quote.value?.operatorOffers?.find(({ id }) => id === operator.value) || quote.value);
 const maxPrice = computed(() => {
   if (priceMode.value === 'standard') return priceInput(selectedQuote.value?.defaultPrice);
@@ -270,32 +272,6 @@ function formatPrice(price) {
 
 function formatCount(count) {
   return count == null ? '—' : new Intl.NumberFormat(locale.value).format(count);
-}
-
-function serviceLabel(item) {
-  return `${item.name} (${item.id})`;
-}
-
-const serviceIcons = {
-  tg: 'logos:telegram', wa: 'logos:whatsapp-icon', go: 'logos:google', fb: 'logos:facebook',
-  ig: 'logos:instagram-icon', tt: 'logos:tiktok-icon', tw: 'simple-icons:x', dc: 'logos:discord-icon',
-  am: 'logos:amazon', ms: 'logos:microsoft-icon', oi: 'simple-icons:openai', vk: 'logos:vk',
-  ok: 'logos:ok-ru', ub: 'logos:uber', nf: 'logos:netflix-icon', li: 'logos:linkedin-icon',
-  sp: 'logos:spotify-icon', sn: 'logos:snapchat-icon', we: 'logos:wechat', al: 'logos:alipay',
-};
-const serviceNames = {
-  telegram: 'logos:telegram', whatsapp: 'logos:whatsapp-icon', google: 'logos:google',
-  facebook: 'logos:facebook', instagram: 'logos:instagram-icon', tiktok: 'logos:tiktok-icon',
-  discord: 'logos:discord-icon', microsoft: 'logos:microsoft-icon', netflix: 'logos:netflix-icon',
-  linkedin: 'logos:linkedin-icon', spotify: 'logos:spotify-icon', snapchat: 'logos:snapchat-icon',
-  wechat: 'logos:wechat', alipay: 'logos:alipay', uber: 'logos:uber',
-};
-function serviceIcon(item) {
-  const id = item?.id?.toLowerCase();
-  if (serviceIcons[id]) return serviceIcons[id];
-  const name = item?.name?.toLowerCase() || '';
-  const key = Object.keys(serviceNames).find((brand) => name.includes(brand));
-  return key ? serviceNames[key] : '';
 }
 
 function serviceInitial(item) {
@@ -391,7 +367,6 @@ async function loadCatalog() {
     services.value = [...data.services].sort((a, b) => Number(isAnyOtherService(a)) - Number(isAnyOtherService(b)));
     countries.value = data.countries;
     catalogReady.value = true;
-    filterRankings();
     if (!services.value.some(({ id }) => id === service.value)) service.value = '';
     if (!countries.value.some(({ id }) => id === country.value)) country.value = null;
   } catch {
@@ -421,7 +396,6 @@ async function loadLeaderboard() {
     }
     serviceRanking.value = data.serviceRanking || [];
     lowPriceRanking.value = data.lowPriceRanking || [];
-    filterRankings();
     rankingUpdatedAt.value = new Date().toLocaleTimeString(locale.value);
   } catch {
     if (request === rankingRequest && !unmounted) rankingError.value = t('sms.requestFailed');
@@ -430,14 +404,12 @@ async function loadLeaderboard() {
   }
 }
 
-function filterRankings() {
-  if (!catalogReady.value || !services.value.length || !countries.value.length) return;
-  const isVisible = (item) => {
+function visibleRankings(rows) {
+  if (!catalogReady.value) return [];
+  return rows.filter((item) => {
     const serviceItem = findService(item.service);
     return serviceItem && !isAnyOtherService(serviceItem) && findCountry(item.country);
-  };
-  serviceRanking.value = serviceRanking.value.filter(isVisible);
-  lowPriceRanking.value = lowPriceRanking.value.filter(isVisible);
+  }).slice(0, 8);
 }
 
 function refreshMarket() {
@@ -446,7 +418,7 @@ function refreshMarket() {
 }
 
 async function openRanked(item) {
-  if (locked.value || !findService(item.service) || !findCountry(item.country)) return;
+  if (locked.value || !catalogReady.value || !findService(item.service) || !findCountry(item.country)) return;
   service.value = item.service;
   country.value = item.country;
   await nextTick();

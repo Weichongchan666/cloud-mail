@@ -9,6 +9,8 @@ export const isHeroOperator = (value) => typeof value === 'string' && /^[a-z0-9_
 const demoServices = [
 	{ id: 'tg', name: 'Telegram' },
 	{ id: 'wa', name: 'WhatsApp' },
+	{ id: 'dr', name: 'OpenAI' },
+	{ id: 'oi', name: 'Tinder' },
 	{ id: 'ot', name: 'Any other' },
 ];
 const demoCountries = [
