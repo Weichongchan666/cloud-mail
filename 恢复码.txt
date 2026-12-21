@@ -6,3 +6,7 @@ jwt：b7f29a1d-18e2-4d3b-941f-f6b2c97c02fd
 turnstile
 站点密钥：0x4AAAAAAG6twIWZnbooSajr
 密钥：0x4AAAAAAG6twGB86V-M8Z81n1nih0LJ4QU
+
+Google Mail：
+Client ID：946272187073-dbvmvt4hislp0t14v1pl833lgbtvegn1.apps.googleusercontent.com
+Key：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

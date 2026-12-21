@@ -29,7 +29,12 @@
           <el-button type="primary" @click="pwdShow = true">{{$t('changePwdBtn')}}</el-button>
         </div>
       </div>
-      <RecoveryBackup />
+      <div class="item backup-item">
+        <div>{{$t('passwordRecovery.backupTitle')}}</div>
+        <div class="backup-value">
+          <RecoveryBackup />
+        </div>
+      </div>
     </div>
     <div class="language">
       <div class="title">{{$t('language')}}</div>
@@ -220,7 +225,7 @@ function submitPwd() {
   padding: 40px 40px;
 
   @media (max-width: 767px) {
-    padding: 30px 30px;
+    padding: 24px clamp(16px, 5vw, 24px);
   }
 
   .update-pwd {
@@ -237,13 +242,14 @@ function submitPwd() {
   .container {
     font-size: 14px;
     display: grid;
-    gap: 20px;
+    gap: 14px;
     margin-bottom: 40px;
 
     .item {
       display: grid;
-      grid-template-columns: 50px 1fr;
-      gap: 140px;
+      grid-template-columns: 104px minmax(0, 1fr);
+      column-gap: clamp(12px, 3vw, 28px);
+      align-items: center;
       position: relative;
       .user-name {
         display: grid;
@@ -269,18 +275,27 @@ function submitPwd() {
         cursor: pointer;
       }
 
-      @media (max-width: 767px) {
-        gap: 70px;
-      }
-
-      div:first-child {
+      > div:first-child {
         font-weight: bold;
+        white-space: nowrap;
       }
 
-      div:last-child {
+      > div:last-child:not(.backup-value) {
         overflow: hidden;
         white-space: nowrap;
         text-overflow: ellipsis;
+      }
+
+      .backup-value {
+        min-width: 0;
+      }
+
+      &.backup-item {
+        align-items: start;
+
+        > div:first-child {
+          line-height: 20px;
+        }
       }
     }
   }
