@@ -11,6 +11,14 @@ import verifyRecordService from './verify-record-service';
 import userContext from '../security/user-context';
 import domainUtils from '../utils/domain-uitls';
 
+export function hasTurnstileKeys({ siteKey, secretKey }) {
+	return typeof siteKey === 'string' && Boolean(siteKey.trim()) &&
+		typeof secretKey === 'string' && Boolean(secretKey.trim());
+}
+
+const turnstileModes = ['loginVerify', 'registerVerify', 'addEmailVerify'];
+const usesTurnstile = (mode) => Number(mode) === 0 || Number(mode) === 2;
+
 const settingService = {
 
 	async refresh(c) {
@@ -77,6 +85,7 @@ const settingService = {
 			verifyRecordService.selectListByIP(c)
 		]);
 
+		settingRow.turnstileConfigured = hasTurnstileKeys(settingRow);
 		settingRow.secretKey = settingRow.secretKey ? `${settingRow.secretKey.slice(0, 6)}******` : null;
 
 		Object.keys(settingRow.resendTokens).forEach(key => {
@@ -116,6 +125,14 @@ const settingService = {
 
 	async set(c, params) {
 		const settingData = await this.query(c);
+		const keysEdited = Object.hasOwn(params, 'siteKey') || Object.hasOwn(params, 'secretKey');
+		const explicitlyEnabled = turnstileModes.some(field => Object.hasOwn(params, field) && usesTurnstile(params[field]));
+		const next = { ...settingData, ...params };
+		if ((explicitlyEnabled || (keysEdited && turnstileModes.some(field => usesTurnstile(next[field])))) && !hasTurnstileKeys(next)) {
+			throw new BizError(t('turnstileKeysRequired'));
+		}
+		if (typeof params.siteKey === 'string') params.siteKey = params.siteKey.trim();
+		if (typeof params.secretKey === 'string') params.secretKey = params.secretKey.trim();
 		let resendTokens = { ...settingData.resendTokens, ...params.resendTokens };
 		Object.keys(resendTokens).forEach(domain => {
 			if (!resendTokens[domain]) delete resendTokens[domain];
@@ -217,6 +234,7 @@ const settingService = {
 			send: settingRow.send,
 			r2Domain: settingRow.r2Domain,
 			siteKey: settingRow.siteKey,
+			turnstileConfigured: settingRow.turnstileConfigured,
 			background: settingRow.background,
 			loginOpacity: settingRow.loginOpacity,
 			domainList: settingRow.loginDomain === 1 && !token ? [] : settingRow.domainList,

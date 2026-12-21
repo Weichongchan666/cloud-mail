@@ -14,9 +14,10 @@
     <div class="form-wrapper">
       <div class="container">
         <span class="form-title">{{ settingStore.settings.title }}</span>
-        <span class="form-desc" v-if="show === 'login'">{{ $t('loginTitle') }}</span>
+        <PasswordRecoveryForm v-if="isRecoveryPage" />
+        <span class="form-desc" v-else-if="show === 'login'">{{ $t('loginTitle') }}</span>
         <span class="form-desc" v-else>{{ $t('regTitle') }}</span>
-        <div v-show="show === 'login'">
+        <div v-if="!isRecoveryPage" v-show="show === 'login'">
           <el-input :class="!hideLoginDomain ? 'email-input' : ''" v-model="form.email"
                     type="text" :placeholder="$t('emailAccount')" autocomplete="off" @keyup.enter="submit">
             <template #append v-if="!hideLoginDomain">
@@ -46,8 +47,15 @@
           </el-input>
           <div id="login-turnstile">
             <div v-if="show === 'login' && verifyShow" class="auth-turnstile">
-              <div ref="loginTurnstileContainer" :key="turnstileContainerKey"></div>
-              <span class="turnstile-error" v-if="botJsError">{{ $t('verifyModuleFailed', {action: $t('loginBtn')}) }}</span>
+              <div ref="loginTurnstileContainer"></div>
+              <span v-if="turnstileLoading" role="status">{{ $t('turnstile.loading') }}</span>
+              <span v-else-if="turnstileError" class="turnstile-error" role="status">
+                {{ $t('turnstile.' + turnstileError.kind) }}
+                <span v-if="turnstileError.code">({{ turnstileError.code }})</span>
+                <el-button v-if="canRetryTurnstile" link type="primary" size="small" @click="showTurnstile">
+                  {{ $t('turnstile.retry') }}
+                </el-button>
+              </span>
             </div>
           </div>
           <el-button class="btn" type="primary" @click="submit" :loading="loginLoading"
@@ -59,7 +67,7 @@
             {{ p.label }}
           </el-button>
         </div>
-        <div v-show="show !== 'login'">
+        <div v-if="!isRecoveryPage" v-show="show !== 'login'">
           <el-input :class="!hideLoginDomain ? 'email-input' : ''" v-model="registerForm.email" type="text" :placeholder="$t('emailAccount')"
                     autocomplete="off" @keyup.enter="submitRegister">
             <template #append v-if="!hideLoginDomain">
@@ -94,8 +102,15 @@
                     :placeholder="$t('regKeyOptional')" type="text" autocomplete="off" @keyup.enter="submitRegister"/>
           <div id="register-turnstile">
             <div v-if="show === 'register' && verifyShow" class="auth-turnstile">
-              <div ref="registerTurnstileContainer" :key="turnstileContainerKey"></div>
-              <span class="turnstile-error" v-if="botJsError">{{ $t('verifyModuleFailed', {action: $t('regBtn')}) }}</span>
+              <div ref="registerTurnstileContainer"></div>
+              <span v-if="turnstileLoading" role="status">{{ $t('turnstile.loading') }}</span>
+              <span v-else-if="turnstileError" class="turnstile-error" role="status">
+                {{ $t('turnstile.' + turnstileError.kind) }}
+                <span v-if="turnstileError.code">({{ turnstileError.code }})</span>
+                <el-button v-if="canRetryTurnstile" link type="primary" size="small" @click="showTurnstile">
+                  {{ $t('turnstile.retry') }}
+                </el-button>
+              </span>
             </div>
           </div>
           <el-button class="btn" style="margin: 0" type="primary" @click="submitRegister" :loading="registerLoading"
@@ -107,7 +122,10 @@
             {{ p.label }}
           </el-button>
         </div>
-        <template v-if="settingStore.settings.register === 0">
+        <el-button v-if="!isRecoveryPage && show === 'login'" link type="primary" @click="router.push({ name: 'password-recovery' })">
+          {{ $t('passwordRecovery.forgot') }}
+        </el-button>
+        <template v-if="!isRecoveryPage && settingStore.settings.register === 0">
           <div class="switch" @click="show = 'register'" v-if="show === 'login'">{{ $t('noAccount') }}
             <span>{{ $t('regSwitch') }}</span></div>
           <div class="switch" @click="show = 'login'" v-else>{{ $t('hasAccount') }} <span>{{ $t('loginSwitch') }}</span>
@@ -115,7 +133,7 @@
         </template>
       </div>
     </div>
-    <el-dialog class="bind-dialog" v-model="showBindForm"  title="注册邮箱" >
+    <el-dialog v-if="!isRecoveryPage" class="bind-dialog" v-model="showBindForm"  title="注册邮箱" >
       <div class="bind-container">
         <el-input :class="!hideLoginDomain ? 'email-input' : ''" v-model="bindForm.email" type="text" :placeholder="$t('emailAccount')" autocomplete="off" @keyup.enter="bind">
           <template #append v-if="!hideLoginDomain">
@@ -149,16 +167,13 @@
         </el-button>
       </div>
     </el-dialog>
-    <a v-show="settingStore.settings.projectLink" class="github" href="https://github.com/maillab/cloud-mail">
-      <Icon icon="mingcute:github-line" color="#1890ff" width="20" height="20" />
-    </a>
   </div>
 </template>
 
 <script setup>
 import router from "@/router";
 import {useRoute} from "vue-router";
-import {computed, nextTick, onBeforeUnmount, reactive, ref, watch} from "vue";
+import {computed, reactive, ref, watch} from "vue";
 import {login} from "@/request/login.js";
 import {register} from "@/request/login.js";
 import {websiteConfig} from "@/request/setting.js";
@@ -173,8 +188,9 @@ import {loginUserInfo} from "@/request/my.js";
 import {permsToRouter} from "@/perm/perm.js";
 import {useI18n} from "vue-i18n";
 import {oauthBindUser, oauthLinuxDoLogin, oauthGithubLogin, oauthGoogleLogin} from "@/request/ouath.js";
-import {reloadTurnstileScript} from "@/utils/turnstile-script.js";
+import {useTurnstile} from "@/utils/use-turnstile.js";
 import loading from "@/components/loading/index.vue";
+import PasswordRecoveryForm from './password-recovery.vue';
 
 const {t} = useI18n();
 const accountStore = useAccountStore();
@@ -182,6 +198,7 @@ const userStore = useUserStore();
 const uiStore = useUiStore();
 const settingStore = useSettingStore();
 const route = useRoute();
+const isRecoveryPage = computed(() => route.name === 'password-recovery');
 const loginLoading = ref(false)
 const bindLoading = ref(false)
 const oauthLoading = ref(false);
@@ -228,86 +245,20 @@ const registerForm = reactive({
 const domainList = settingStore.domainList;
 const registerLoading = ref(false)
 suffix.value = domainList[0]
-const verifyShow = ref(false)
-let verifyToken = ''
-let turnstileId = null
-const botJsError = ref(false)
-let turnstileLoading = false
 const loginTurnstileContainer = ref(null)
 const registerTurnstileContainer = ref(null)
 const turnstileContainer = computed(() => show.value === 'login' ? loginTurnstileContainer.value : registerTurnstileContainer.value)
-const turnstileContainerKey = ref(0)
+const {
+  visible: verifyShow, loading: turnstileLoading, token: verifyToken, error: turnstileError,
+  canRetry: canRetryTurnstile, start: showTurnstile, clear: clearTurnstile, consumeToken,
+} = useTurnstile(turnstileContainer, () => settingStore.settings)
 
-function clearTurnstile() {
-  if (turnstileId !== null) window.turnstile?.remove(turnstileId)
-  turnstileId = null
-  verifyShow.value = false
-  botJsError.value = false
-  verifyToken = ''
-}
-
-watch(show, clearTurnstile)
-onBeforeUnmount(clearTurnstile)
-
-function renderTurnstile(api, container) {
-  turnstileId = api.render(container, {
-    sitekey: settingStore.settings.siteKey,
-    size: 'flexible',
-    callback: (token) => {
-      if (turnstileContainer.value !== container) return
-      verifyToken = token
-      botJsError.value = false
-    },
-    'expired-callback': () => {
-      if (turnstileContainer.value === container) verifyToken = ''
-    },
-    'error-callback': () => {
-      if (turnstileContainer.value !== container) return true
-      verifyToken = ''
-      botJsError.value = true
-      return true
-    }
-  })
-}
-
-async function showTurnstile() {
-  if (turnstileLoading) return
-  verifyToken = ''
-  botJsError.value = false
-  verifyShow.value = true
-  turnstileLoading = true
-  await nextTick()
-  let container = turnstileContainer.value
-  try {
-    if (!container) return
-    if (turnstileId !== null) {
-      window.turnstile.reset(turnstileId)
-    } else {
-      renderTurnstile(window.turnstile, container)
-    }
-  } catch (error) {
-    if (turnstileContainer.value !== container) return
-    turnstileId = null
-    turnstileContainerKey.value++
-    await nextTick()
-    container = turnstileContainer.value
-    try {
-      if (!container) return
-      const api = await reloadTurnstileScript()
-      if (turnstileContainer.value === container) renderTurnstile(api, container)
-    } catch (error) {
-      if (turnstileContainer.value === container) botJsError.value = true
-      console.warn('Turnstile recovery failed', error)
-    }
-  } finally {
-    turnstileLoading = false
-  }
-}
+watch([show, isRecoveryPage], clearTurnstile)
 
 function needsTurnstile(mode, open) {
-  if (verifyToken || (mode !== 0 && !(mode === 2 && open))) return false
-  if (!verifyShow.value || botJsError.value) showTurnstile()
-  else if (!turnstileLoading) ElMessage({message: t('botVerifyMsg'), type: 'error', plain: true})
+  if (verifyToken.value || (mode !== 0 && !(mode === 2 && open))) return false
+  if (!verifyShow.value || turnstileError.value) showTurnstile()
+  else if (!turnstileLoading.value) ElMessage({message: t('botVerifyMsg'), type: 'error', plain: true})
   return true
 }
 
@@ -488,11 +439,11 @@ const submit = () => {
   const {loginVerify, loginVerifyOpen} = settingStore.settings
   if (needsTurnstile(loginVerify, loginVerifyOpen)) return
 
-  const token = verifyToken
+  const token = consumeToken()
   loginLoading.value = true
   login(email, form.password, token).then(data => saveToken(data.token)).catch(res => {
     if (res.code === 400) settingStore.settings.loginVerifyOpen = true
-    if (show.value === 'login' && (token || res.code === 400)) showTurnstile()
+    if (!isRecoveryPage.value && show.value === 'login' && (token || res.code === 400)) showTurnstile()
   }).finally(() => {
     loginLoading.value = false
   })
@@ -614,7 +565,7 @@ function submitRegister() {
   const form = {
     email,
     password: registerForm.password,
-    token: verifyToken,
+    token: consumeToken(),
     code: registerForm.code
   }
 
@@ -636,7 +587,7 @@ function submitRegister() {
     registerLoading.value = false
 
     if (res.code === 400) settingStore.settings.regVerifyOpen = true
-    if (show.value === 'register' && (form.token || res.code === 400)) showTurnstile()
+    if (!isRecoveryPage.value && show.value === 'register' && (form.token || res.code === 400)) showTurnstile()
   });
 }
 
@@ -766,23 +717,6 @@ function submitRegister() {
 .setting-icon {
   position: relative;
   top: 6px;
-}
-
-.github {
-  position: fixed;
-  width: 35px;
-  height: 35px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  border-radius: 50%;
-  background: var(--el-bg-color);
-  bottom: 10px;
-  right: 10px;
-  z-index: 1000;
-  border: 1px solid var(--el-border-color-light);
-  box-shadow: var(--el-box-shadow-light);
-  cursor: pointer;
 }
 
 :deep(.el-input-group__append) {

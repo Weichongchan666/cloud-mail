@@ -29,6 +29,7 @@
           <el-button type="primary" @click="pwdShow = true">{{$t('changePwdBtn')}}</el-button>
         </div>
       </div>
+      <RecoveryBackup />
     </div>
     <div class="language">
       <div class="title">{{$t('language')}}</div>
@@ -74,6 +75,7 @@ import {useAccountStore} from "@/store/account.js";
 import {useI18n} from "vue-i18n";
 import {useSettingStore} from "@/store/setting.js";
 import ThemeSelector from "@/components/theme-selector/index.vue";
+import RecoveryBackup from "./recovery-backup.vue";
 
 const { t } = useI18n()
 const accountStore = useAccountStore()

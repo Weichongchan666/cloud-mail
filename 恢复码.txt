@@ -2,3 +2,7 @@
 API：726e7654A4c0A6cff41eb872db3e7bA0
 jwt：b7f29a1d-18e2-4d3b-941f-f6b2c97c02fd
 线上jwt：HuangRujialoveWeichongChim
+
+turnstile
+站点密钥：0x4AAAAAAG6twIWZnbooSajr
+密钥：0x4AAAAAAG6twGB86V-M8Z81n1nih0LJ4QU

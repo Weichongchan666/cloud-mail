@@ -104,16 +104,16 @@
         >{{ $t('add') }}
         </el-button>
       </div>
-      <div
-          ref="turnstileContainer"
-          :key="turnstileContainerKey"
-          class="add-email-turnstile"
-          :class="verifyShow ? 'turnstile-show' : 'turnstile-hide'"
-          :data-sitekey="settingStore.settings.siteKey"
-          data-callback="onTurnstileSuccess"
-          data-error-callback="onTurnstileError"
-      >
-        <span style="font-size: 12px;color: #F56C6C" v-if="botJsError">{{ $t('verifyModuleFailed', {action: $t('add')}) }}</span>
+      <div class="add-email-turnstile" :class="verifyShow ? 'turnstile-show' : 'turnstile-hide'">
+        <div ref="turnstileContainer"></div>
+        <span v-if="turnstileLoading" role="status">{{ $t('turnstile.loading') }}</span>
+        <span v-else-if="turnstileError" class="turnstile-error" role="status">
+          {{ $t('turnstile.' + turnstileError.kind) }}
+          <span v-if="turnstileError.code">({{ turnstileError.code }})</span>
+          <el-button v-if="canRetryTurnstile" link type="primary" size="small" @click="showTurnstile">
+            {{ $t('turnstile.retry') }}
+          </el-button>
+        </span>
       </div>
     </el-dialog>
     <el-dialog v-model="setNameShow" :title="$t('changeUserName')">
@@ -129,7 +129,7 @@
 </template>
 <script setup>
 import {Icon} from "@iconify/vue";
-import {computed, nextTick, reactive, ref, watch} from "vue";
+import {computed, reactive, ref, watch} from "vue";
 import {
   accountList,
   accountAdd,
@@ -147,7 +147,7 @@ import {useUserStore} from "@/store/user.js";
 import {hasPerm} from "@/perm/perm.js"
 import {useI18n} from "vue-i18n";
 import {AccountAllReceiveEnum} from "@/enums/account-enum.js";
-import {reloadTurnstileScript} from "@/utils/turnstile-script.js";
+import {useTurnstile} from "@/utils/use-turnstile.js";
 
 const {t} = useI18n();
 const userStore = useUserStore();
@@ -161,20 +161,18 @@ const accounts = reactive([])
 const noLoading = ref(false)
 const loading = ref(false)
 const followLoading = ref(false);
-const verifyShow = ref(false)
 const setNameShow = ref(false)
 const setNameLoading = ref(false)
 const accountName = ref(null)
 const addRef = ref({})
 const scrollbarRef = ref({})
 let account = null
-let turnstileId = null
-const botJsError = ref(false)
-let verifyToken = ''
-let verifyErrorCount = 0
-let turnstileRecoveryAttempted = false
 const turnstileContainer = ref(null)
-const turnstileContainerKey = ref(0)
+const {
+  visible: verifyShow, loading: turnstileLoading, token: verifyToken, error: turnstileError,
+  canRetry: canRetryTurnstile, start: showTurnstile, clear: clearTurnstile, consumeToken,
+} = useTurnstile(turnstileContainer, () => settingStore.settings)
+watch(showAdd, (open) => { if (!open) clearTurnstile() })
 let first = true
 const addForm = reactive({
   email: '',
@@ -205,47 +203,6 @@ watch(() => settingStore.domainList, (list) => {
 const openSelect = () => {
   mySelect.value.toggleMenu()
 }
-
-async function recoverTurnstile() {
-  if (turnstileRecoveryAttempted) return
-  turnstileRecoveryAttempted = true
-  botJsError.value = false
-  verifyToken = ''
-  turnstileId = null
-  turnstileContainerKey.value++
-  try {
-    const api = await reloadTurnstileScript()
-    await nextTick()
-    if (!showAdd.value || !turnstileContainer.value) return
-    turnstileId = api.render(turnstileContainer.value)
-  } catch (error) {
-    botJsError.value = true
-    console.warn('Turnstile recovery failed', error)
-  } finally {
-    turnstileRecoveryAttempted = false
-  }
-}
-
-window.onTurnstileError = (e) => {
-  if (verifyErrorCount >= 4) {
-    return
-  }
-  verifyErrorCount++
-  console.warn('人机验加载失败', e)
-  setTimeout(() => {
-    nextTick(() => {
-      if (!turnstileId) {
-        turnstileId = window.turnstile.render('.add-email-turnstile')
-      } else {
-        window.turnstile.reset(turnstileId);
-      }
-    })
-  }, 1500)
-};
-
-window.onTurnstileSuccess = (token) => {
-  verifyToken = token;
-};
 
 function getSkeletonRows() {
   if (accounts.length > 20) return skeletonRows = 20
@@ -477,62 +434,30 @@ function submit() {
     return
   }
 
-  if (!verifyToken && (settingStore.settings.addEmailVerify === 0 || (settingStore.settings.addEmailVerify === 2 && settingStore.settings.addVerifyOpen))) {
-    if (turnstileRecoveryAttempted) return
-    if (!verifyShow.value) {
-      verifyShow.value = true
-      nextTick(() => {
-        if (!turnstileId) {
-          try {
-            turnstileId = window.turnstile.render('.add-email-turnstile')
-          } catch (e) {
-            botJsError.value = true
-            console.log('人机验证js加载失败')
-            recoverTurnstile()
-          }
-        } else {
-          window.turnstile.reset('.add-email-turnstile')
-        }
-      })
-    } else if (botJsError.value) {
-      recoverTurnstile()
-    } else {
-      ElMessage({
-        message: t('botVerifyMsg'),
-        type: "error",
-        plain: true
-      })
-    }
-    return;
+  const { addEmailVerify, addVerifyOpen } = settingStore.settings
+  if (!verifyToken.value && (addEmailVerify === 0 || (addEmailVerify === 2 && addVerifyOpen))) {
+    if (!verifyShow.value || turnstileError.value) showTurnstile()
+    else if (!turnstileLoading.value) ElMessage({message: t('botVerifyMsg'), type: 'error', plain: true})
+    return
   }
 
   addLoading.value = true
-  accountAdd(addForm.email + addForm.suffix, verifyToken).then(account => {
+  const token = consumeToken()
+  accountAdd(addForm.email + addForm.suffix, token).then(account => {
     addLoading.value = false
     addForm.email = ''
     accounts.push(account)
-    verifyToken = ''
     settingStore.settings.addVerifyOpen = account.addVerifyOpen
     ElMessage({
       message: t('addSuccessMsg'),
       type: "success",
       plain: true
     })
-    verifyShow.value = false
+    clearTurnstile()
     showAdd.value = false
     userStore.refreshUserInfo()
   }).catch(res => {
-    if (res.code === 400) {
-      verifyToken = ''
-      if (turnstileId) {
-        window.turnstile.reset(turnstileId)
-      } else {
-        nextTick(() => {
-          turnstileId = window.turnstile.render('.add-email-turnstile')
-        })
-      }
-      verifyShow.value = true
-    }
+    if (showAdd.value && (token || res.code === 400)) showTurnstile()
     addLoading.value = false
   })
 }
@@ -543,6 +468,7 @@ path[fill="#ffdda1"] {
 }
 </style>
 <style scoped lang="scss">
+.turnstile-error { font-size: 12px; color: var(--el-color-danger); }
 .account-box {
 
   border-right: 1px solid var(--el-border-color) !important;

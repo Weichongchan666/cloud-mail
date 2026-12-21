@@ -8,6 +8,10 @@ import permService from '../service/perm-service';
 import { t } from '../i18n/i18n'
 import app from '../hono/hono';
 
+const publicRecoveryRoutes = new Set([
+	'/password-recovery/request', '/password-recovery/verify', '/password-recovery/reset',
+]);
+
 const exclude = [
 	'/login',
 	'/register',
@@ -99,6 +103,7 @@ const premKey = {
 app.use('*', async (c, next) => {
 
 	const path = c.req.path;
+	if (c.req.method === 'POST' && publicRecoveryRoutes.has(path)) return await next();
 
 	const index = exclude.findIndex(item => {
 		return path.startsWith(item);

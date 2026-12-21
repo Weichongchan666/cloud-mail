@@ -61,6 +61,7 @@ const en = {
 	noOsDomainUpBack: 'Cannot upload background: object storage domain not configured',
 	starNotExistEmail: 'Starred email does not exist',
 	emptyBotToken: 'Please verify that you are human',
+	turnstileKeysRequired: "Configure the Site Key and Secret Key from the same Turnstile widget before enabling verification.",
 	botVerifyFail: 'Bot verification failed, please try again',
 	authExpired: 'Authentication has expired. Please sign in again',
 	unauthorized: 'Unauthorized',

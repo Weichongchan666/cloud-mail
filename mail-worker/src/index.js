@@ -2,6 +2,7 @@ import app from './hono/webs';
 import { email } from './email/email';
 import userService from './service/user-service';
 import verifyRecordService from './service/verify-record-service';
+import { prunePasswordRecovery } from './service/password-recovery-service';
 import emailService from './service/email-service';
 import r2Service from './service/r2-service';
 import oauthService from './service/oauth-service';
@@ -51,6 +52,7 @@ export default {
 		}
 
 		await verifyRecordService.clearRecord({ env })
+		await prunePasswordRecovery({ env }).catch(() => console.warn('Could not prune password recovery rate records'))
 		await userService.resetDaySendCount({ env })
 		await emailService.completeReceiveAll({ env })
 		await emailService.autoClean({ env })

@@ -1,45 +1,52 @@
-const SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+const scriptUrl = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+let pending
 
-let reloadPromise = null
+export function loadTurnstileScript() {
+  if (pending) return pending
 
-export function reloadTurnstileScript() {
-  if (reloadPromise) return reloadPromise
+  pending = new Promise((resolve, reject) => {
+    let script
+    let settled = false
+    const timeout = setTimeout(() => finish(null), 15000)
 
-  reloadPromise = new Promise((resolve, reject) => {
-    document
-      .querySelectorAll('script[src*="challenges.cloudflare.com/turnstile/v0/api.js"]')
-      .forEach(script => script.remove())
-
-    // The SDK checks property existence, even when its value is undefined.
-    delete window.turnstile
-
-    const script = document.createElement('script')
-    const timeout = setTimeout(() => {
-      script.remove()
-      reject(new Error('Turnstile script reload timed out'))
-    }, 15000)
-
-    script.src = `${SCRIPT_URL}&retry=${Date.now()}`
-    script.async = true
-    script.defer = true
-    script.onload = () => {
+    function finish(api) {
+      if (settled) return
+      settled = true
       clearTimeout(timeout)
-      if (window.turnstile?.render) {
-        resolve(window.turnstile)
+      if (api) {
+        resolve(api)
+      } else {
+        script?.remove()
+        reject(new Error('Turnstile script could not be loaded'))
+      }
+    }
+
+    function ready() {
+      const api = window.turnstile
+      if (!api?.render || typeof api.ready !== 'function') {
+        finish(null)
         return
       }
-      script.remove()
-      reject(new Error('Turnstile API is unavailable after reload'))
+      try {
+        api.ready(() => finish(api))
+      } catch {
+        finish(null)
+      }
     }
-    script.onerror = () => {
-      clearTimeout(timeout)
-      script.remove()
-      reject(new Error('Turnstile script reload failed'))
+
+    if (window.turnstile?.render) {
+      ready()
+      return
     }
+    script = document.createElement('script')
+    script.src = scriptUrl
+    script.async = true
+    script.onload = ready
+    script.onerror = () => finish(null)
     document.head.appendChild(script)
   }).finally(() => {
-    reloadPromise = null
+    pending = undefined
   })
 
-  return reloadPromise
+  return pending
 }

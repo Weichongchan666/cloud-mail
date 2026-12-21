@@ -1,5 +1,5 @@
 import BizError from '../error/biz-error';
-import settingService from './setting-service';
+import settingService, { hasTurnstileKeys } from './setting-service';
 import { t } from '../i18n/i18n'
 
 const turnstileService = {
@@ -10,18 +10,16 @@ const turnstileService = {
 			throw new BizError(t('emptyBotToken'),400);
 		}
 
-		const settingRow = await settingService.query(c)
+		const settingRow = await settingService.query(c);
+		if (!hasTurnstileKeys(settingRow)) throw new BizError(t('turnstileKeysRequired'), 400);
 
+		const body = new URLSearchParams({ secret: settingRow.secretKey.trim(), response: token });
+		const ip = c.req.header('cf-connecting-ip');
+		if (ip) body.set('remoteip', ip);
 		const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
 			method: 'POST',
-			headers: {
-				'Content-Type': 'application/x-www-form-urlencoded'
-			},
-			body: new URLSearchParams({
-				secret: settingRow.secretKey,
-				response: token,
-				remoteip: c.req.header('cf-connecting-ip')
-			})
+			headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+			body,
 		});
 
 		const result = await res.json();
